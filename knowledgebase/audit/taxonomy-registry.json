@@ -1,0 +1,170 @@
+{
+  "_note": "Reference data, not a JSON Schema — looked up by the 'category'/'subcategory' values used in audit-schema.json. recommended_attributes values are informal type hints (e.g. 'string[]' = array of strings), meant to populate an entity's 'attributes' object.",
+  "verb_defaults": {
+    "list": "Enumerate every instance of this subcategory found in the repo as one entity each.",
+    "document": "Fill in description (+ rationale where recommended below) on each entity.",
+    "track": "Maintain 'status' as the entity moves through the audit lifecycle.",
+    "trace": "Populate 'relationships' — see each subcategory's trace_note for which edge types matter most, when it's not just depends_on/calls.",
+    "verify": "Run the check named in verification.method and record the result — see each subcategory's verify_note for what 'correct' means there, when it's not just 'matches its description'."
+  },
+  "categories": {
+    "capability": {
+      "description": "The behavioral surface — what the system does.",
+      "subcategories": {
+        "feature": {
+          "recommended_attributes": { "user_facing": "boolean", "personas_using_it": "string[]" },
+          "verify_note": "Feature still does what its description says, end to end."
+        },
+        "function": {
+          "recommended_attributes": { "signature": "string", "pure": "boolean" },
+          "trace_note": "relationships: calls / called_by.",
+          "verify_note": "Behavior matches signature; tests pass."
+        }
+      }
+    },
+    "data": {
+      "description": "The nouns your functions operate on.",
+      "subcategories": {
+        "data_model": {
+          "recommended_attributes": { "fields": "object[]", "persisted": "boolean" },
+          "trace_note": "relationships: derives_from (computed fields), consumes/produces (which functions read/write it)."
+        },
+        "data_lifecycle": {
+          "recommended_attributes": { "created_by": "string", "deleted_by": "string", "retention": "string" },
+          "verify_note": "Retention/deletion actually happens on the stated schedule, not just documented."
+        }
+      }
+    },
+    "interface": {
+      "description": "The seams between things.",
+      "subcategories": {
+        "external_contract": {
+          "recommended_attributes": { "protocol": "string", "consumers": "string[]", "breaking_change_risk": "low|medium|high" },
+          "verify_note": "Contract matches implementation; no undocumented breaking changes."
+        },
+        "internal_boundary": {
+          "recommended_attributes": { "exposed_by_module": "string", "consumed_by_modules": "string[]" },
+          "verify_note": "Only the declared boundary is used — nothing reaches around it into internals (cross-check against internal_coupling entries)."
+        }
+      }
+    },
+    "dependency": {
+      "description": "What the code leans on.",
+      "subcategories": {
+        "external_package": {
+          "recommended_attributes": { "version": "string", "license": "string", "justification": "string" },
+          "verify_note": "Still maintained, no known critical CVEs, justification still holds."
+        },
+        "internal_coupling": {
+          "recommended_attributes": { "from_module": "string", "to_module": "string", "coupling_kind": "import|call|shared_state" },
+          "trace_note": "This usually IS the relationship, not just something with one — one entity per module-pair edge.",
+          "verify_note": "Edge is still necessary and doesn't cross a boundary that's supposed to be one-directional."
+        }
+      }
+    },
+    "configuration": {
+      "description": "What varies by environment or toggle.",
+      "subcategories": {
+        "config_value": {
+          "recommended_attributes": { "valid_values": "string", "default": "string", "per_environment": "object" }
+        },
+        "feature_flag": {
+          "recommended_attributes": { "controls": "string", "rollout_state": "string" },
+          "verify_note": "Flag is still read somewhere, and the feature isn't fully shipped or killed (else: flag for removal)."
+        },
+        "secret": {
+          "recommended_attributes": { "consumed_by": "string[]", "rotation_policy": "string" }
+        }
+      }
+    },
+    "behavior": {
+      "description": "What code does that isn't visible in its signature.",
+      "subcategories": {
+        "side_effect": {
+          "recommended_attributes": { "effect_type": "log|email|webhook|analytics|external_write", "external_system": "string" },
+          "trace_note": "relationships: triggers -> the system/entity affected."
+        },
+        "state": {
+          "recommended_attributes": { "storage": "memory|db|cache|session", "writers": "string[]" },
+          "verify_note": "Consistency guarantees actually hold under concurrent writers, not just single-threaded."
+        },
+        "error_mode": {
+          "recommended_attributes": { "failure_trigger": "string", "handling": "retry|degrade|propagate|swallow" },
+          "verify_note": "Handling was a deliberate choice — 'swallow' in particular should almost always get flagged for review."
+        },
+        "concurrency_construct": {
+          "recommended_attributes": { "construct": "lock|async|queue|semaphore", "idempotent": "boolean" }
+        }
+      }
+    },
+    "infrastructure": {
+      "description": "How the code actually runs.",
+      "subcategories": {
+        "build_deploy_artifact": {
+          "recommended_attributes": { "artifact_type": "dockerfile|ci_pipeline|iac_resource" }
+        },
+        "observability_point": {
+          "recommended_attributes": { "signal_type": "log|metric|trace" },
+          "verify_note": "Still fires, and still corresponds to the code path it was written to observe."
+        }
+      }
+    },
+    "quality_risk": {
+      "description": "What describes how safe the code is to change.",
+      "subcategories": {
+        "test": {
+          "recommended_attributes": { "asserts": "string", "covers_entity_ids": "string[]" },
+          "verify_note": "Passing AND meaningfully asserting — not just executing the code path."
+        },
+        "security_control": {
+          "recommended_attributes": { "control_type": "authn|authz|input_validation|encryption" }
+        },
+        "tech_debt": {
+          "recommended_attributes": { "workaround_for": "string", "removal_blocked_by": "string" }
+        },
+        "assumption": {
+          "recommended_attributes": { "statement": "string", "still_true": "boolean|unknown" },
+          "verify_note": "The core one: actually go check whether the stated assumption still holds, don't just re-read it."
+        }
+      }
+    },
+    "knowledge": {
+      "description": "What's known about the code but not enforced by it.",
+      "subcategories": {
+        "documentation": {
+          "recommended_attributes": { "doc_type": "comment|readme|adr" },
+          "verify_note": "Matches current code behavior — drift is a fail here, not just staleness."
+        },
+        "history_entry": {
+          "recommended_attributes": { "change_type": "migration|breaking_change|compat_shim", "still_needed": "boolean" }
+        }
+      }
+    },
+    "agent": {
+      "description": "Agent-specific things, on top of everything above.",
+      "subcategories": {
+        "prompt": {
+          "recommended_attributes": { "template_id": "string", "model_target": "string", "variables": "string[]" },
+          "verify_note": "Renders correctly with the current variable set and still produces the intended behavior."
+        },
+        "tool_schema": {
+          "recommended_attributes": { "tool_name": "string", "parameters_schema": "object" },
+          "verify_note": "parameters_schema still matches the real implementation signature — the single most likely thing to silently drift."
+        },
+        "persona": {
+          "recommended_attributes": { "allowed_tools": "string[]", "allowed_actions": "string[]" },
+          "verify_note": "Enforcement actually matches the declared boundary, not just documented intent."
+        },
+        "agent_state": {
+          "recommended_attributes": { "scope": "turn|session|persistent", "storage": "string" }
+        },
+        "model_invocation": {
+          "recommended_attributes": { "model": "string", "fallback": "string", "retry_policy": "string" }
+        },
+        "output_guardrail": {
+          "recommended_attributes": { "checks": "string[]", "on_failure": "string" }
+        }
+      }
+    }
+  }
+}

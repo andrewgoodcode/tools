@@ -1,0 +1,150 @@
+{
+  "_note": "Illustrative placeholders, not real audit findings — replace with actual entities from the repo. Chosen to show the full status lifecycle and how relationships link entities across categories.",
+  "entities": [
+    {
+      "id": "func-route-agent-request",
+      "category": "capability",
+      "subcategory": "function",
+      "name": "route_agent_request",
+      "location": { "file": "src/core/router.py", "module": "core.router", "line_start": 42, "line_end": 78 },
+      "description": "Decides which persona handles an incoming request based on parsed intent.",
+      "owner_module": "core.router",
+      "status": "verified",
+      "rationale": null,
+      "risk_if_wrong": "Misrouted requests reach a persona with the wrong tool access for that request.",
+      "relationships": [
+        { "type": "depends_on", "target_id": "dep-agent-sdk", "notes": "" },
+        { "type": "calls", "target_id": "persona-planner", "notes": "One of several personas it can route to." }
+      ],
+      "verification": {
+        "method": "unit test: test_router.py::test_routes_by_intent",
+        "last_verified_at": "2026-08-10T00:00:00Z",
+        "verified_by": "ci",
+        "result": "pass",
+        "notes": ""
+      },
+      "tags": ["routing", "core"],
+      "attributes": { "signature": "route_agent_request(req: Request) -> Persona", "pure": false },
+      "last_updated": "2026-08-10T00:00:00Z"
+    },
+    {
+      "id": "dep-agent-sdk",
+      "category": "dependency",
+      "subcategory": "external_package",
+      "name": "agent-sdk",
+      "location": { "file": "requirements.txt", "module": null, "line_start": 12, "line_end": 12 },
+      "description": "SDK used for model calls and tool-call parsing.",
+      "owner_module": "core.router",
+      "status": "documented",
+      "rationale": "Handles streaming and tool-call parsing so the router doesn't have to.",
+      "risk_if_wrong": "Every model invocation goes through this — a version bump can silently change tool-call parsing behavior.",
+      "relationships": [],
+      "verification": {
+        "method": "manual: check changelog against pinned version on each dependency review",
+        "last_verified_at": null,
+        "verified_by": null,
+        "result": "unverified",
+        "notes": "Due for review."
+      },
+      "tags": ["llm", "core-dependency"],
+      "attributes": { "version": "x.y.z", "license": "MIT", "justification": "streaming + tool-call parsing" },
+      "last_updated": "2026-08-05T00:00:00Z"
+    },
+    {
+      "id": "tool-search-docs",
+      "category": "agent",
+      "subcategory": "tool_schema",
+      "name": "search_docs",
+      "location": { "file": "src/tools/search_docs.py", "module": "tools.search_docs", "line_start": 1, "line_end": 40 },
+      "description": "Tool exposed to the model for searching internal documentation.",
+      "owner_module": "tools.search_docs",
+      "status": "flagged",
+      "rationale": null,
+      "risk_if_wrong": "Model calls the tool with parameters the implementation no longer accepts; fails as a bad tool call, not a code error, so it's easy to miss.",
+      "relationships": [],
+      "verification": {
+        "method": "schema diff: parameters_schema vs. implementation signature",
+        "last_verified_at": "2026-08-15T00:00:00Z",
+        "verified_by": "audit-script",
+        "result": "fail",
+        "notes": "Schema still lists a 'max_results' parameter the implementation dropped last sprint."
+      },
+      "tags": ["tool", "search"],
+      "attributes": { "tool_name": "search_docs", "parameters_schema": { "query": "string", "max_results": "integer" } },
+      "last_updated": "2026-08-15T00:00:00Z"
+    },
+    {
+      "id": "persona-planner",
+      "category": "agent",
+      "subcategory": "persona",
+      "name": "planner",
+      "location": { "file": "src/personas/planner.py", "module": "personas.planner", "line_start": 1, "line_end": 55 },
+      "description": "Persona responsible for breaking a request into steps before handing off to execution personas.",
+      "owner_module": "personas.planner",
+      "status": "in_progress",
+      "rationale": null,
+      "risk_if_wrong": "If allowed_tools drifts from what's actually enforced, the planner can end up able to take actions it was never meant to.",
+      "relationships": [
+        { "type": "consumes", "target_id": "tool-search-docs", "notes": "" }
+      ],
+      "verification": {
+        "method": "manual: compare attributes.allowed_tools against the actual tool-binding code",
+        "last_verified_at": null,
+        "verified_by": null,
+        "result": "unverified",
+        "notes": ""
+      },
+      "tags": ["persona"],
+      "attributes": { "allowed_tools": ["search_docs"], "allowed_actions": ["plan", "delegate"] },
+      "last_updated": "2026-08-12T00:00:00Z"
+    },
+    {
+      "id": "asm-history-nonempty",
+      "category": "quality_risk",
+      "subcategory": "assumption",
+      "name": "conversation history is never empty when persona lookup runs",
+      "location": { "file": "src/personas/planner.py", "module": "personas.planner", "line_start": 18, "line_end": 18 },
+      "description": "planner.py:18 indexes history[0] without a length check.",
+      "owner_module": "personas.planner",
+      "status": "unaudited",
+      "rationale": null,
+      "risk_if_wrong": "IndexError on the first turn of any new conversation, if this path is reachable before history is seeded.",
+      "relationships": [],
+      "verification": {
+        "method": "manual: trace every call path into this function and confirm history is seeded first",
+        "last_verified_at": null,
+        "verified_by": null,
+        "result": "unverified",
+        "notes": ""
+      },
+      "tags": ["assumption", "risk"],
+      "attributes": { "statement": "history list has at least one element", "still_true": "unknown" },
+      "last_updated": "2026-08-15T00:00:00Z"
+    },
+    {
+      "id": "coupling-router-to-persona",
+      "category": "dependency",
+      "subcategory": "internal_coupling",
+      "name": "core.router -> personas.planner",
+      "location": { "file": "src/core/router.py", "module": "core.router", "line_start": 55, "line_end": 55 },
+      "description": "Router calls directly into the planner persona to hand off a request.",
+      "owner_module": "core.router",
+      "status": "verified",
+      "rationale": "Router needs to hand off to whichever persona intent-matching selects.",
+      "risk_if_wrong": null,
+      "relationships": [
+        { "type": "depends_on", "target_id": "persona-planner", "notes": "" }
+      ],
+      "verification": {
+        "method": "manual: confirm router only calls personas through the declared internal_boundary, not planner internals directly",
+        "last_verified_at": "2026-08-10T00:00:00Z",
+        "verified_by": "code-review",
+        "result": "pass",
+        "notes": ""
+      },
+      "tags": ["coupling"],
+      "attributes": { "from_module": "core.router", "to_module": "personas.planner", "coupling_kind": "call" },
+      "last_updated": "2026-08-10T00:00:00Z"
+    }
+  ]
+}

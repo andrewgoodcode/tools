@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hirschberg.internal/schemas/audit-entity.schema.json",
+  "title": "Audit Entity",
+  "description": "A single auditable 'thing' in the codebase — the unit that gets listed, documented, tracked, traced, and verified. One JSON object per instance found (one function, one dependency, one assumption, etc.), validated against this schema.",
+  "type": "object",
+  "required": ["id", "category", "subcategory", "name", "location", "status"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z]+-[a-z0-9-]+$",
+      "description": "Stable unique id, e.g. 'dep-agent-sdk', 'feat-agent-handoff'. Should not change once assigned, even if the entity moves location."
+    },
+    "category": { "$ref": "#/$defs/category" },
+    "subcategory": { "$ref": "#/$defs/subcategory" },
+    "name": {
+      "type": "string",
+      "description": "Short human-readable name."
+    },
+    "location": {
+      "type": "object",
+      "description": "Where this lives in the repo. Required even for non-code things like an assumption — point to where it's implied.",
+      "required": ["file"],
+      "properties": {
+        "file": { "type": "string", "description": "Path relative to repo root." },
+        "module": { "type": ["string", "null"], "description": "Owning module/package — used for coupling and single-concern checks." },
+        "line_start": { "type": ["integer", "null"] },
+        "line_end": { "type": ["integer", "null"] }
+      }
+    },
+    "description": {
+      "type": ["string", "null"],
+      "description": "What this is / does. The 'document' verb, core field."
+    },
+    "owner_module": {
+      "type": ["string", "null"],
+      "description": "Which single-concern module is responsible for this entity. If this ever differs from location.module, that's a coupling smell worth flagging."
+    },
+    "status": { "$ref": "#/$defs/status" },
+    "rationale": {
+      "type": ["string", "null"],
+      "description": "Why this exists. Expected in practice for dependency, tech_debt, and assumption subcategories — see taxonomy-registry.json."
+    },
+    "risk_if_wrong": {
+      "type": ["string", "null"],
+      "description": "What breaks if this entity is wrong, removed, or violated."
+    },
+    "relationships": {
+      "type": "array",
+      "description": "Edges to other entities, by id. The 'trace' verb, generalized as a graph.",
+      "items": { "$ref": "#/$defs/relationship" }
+    },
+    "verification": { "$ref": "#/$defs/verification" },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Subcategory-specific fields. See taxonomy-registry.json -> categories.*.subcategories.*.recommended_attributes for what's expected per subcategory.",
+      "additionalProperties": true
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "category": {
+      "type": "string",
+      "enum": [
+        "capability",
+        "data",
+        "interface",
+        "dependency",
+        "configuration",
+        "behavior",
+        "infrastructure",
+        "quality_risk",
+        "knowledge",
+        "agent"
+      ]
+    },
+    "subcategory": {
+      "type": "string",
+      "enum": [
+        "feature", "function",
+        "data_model", "data_lifecycle",
+        "external_contract", "internal_boundary",
+        "external_package", "internal_coupling",
+        "config_value", "feature_flag", "secret",
+        "side_effect", "state", "error_mode", "concurrency_construct",
+        "build_deploy_artifact", "observability_point",
+        "test", "security_control", "tech_debt", "assumption",
+        "documentation", "history_entry",
+        "prompt", "tool_schema", "persona", "agent_state", "model_invocation", "output_guardrail"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["unaudited", "in_progress", "documented", "verified", "flagged", "deprecated"],
+      "description": "unaudited: listed, nothing else done yet. in_progress: being documented/traced. documented: description+rationale complete. verified: passed its verification check. flagged: verification failed or a risk was found. deprecated: intentionally being removed."
+    },
+    "relationship": {
+      "type": "object",
+      "required": ["type", "target_id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["depends_on", "calls", "triggers", "derives_from", "implements", "consumes", "produces", "supersedes", "owned_by"]
+        },
+        "target_id": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "properties": {
+        "method": { "type": "string", "description": "How this is/should be verified, e.g. 'unit test', 'manual review', 'schema diff vs. implementation'." },
+        "last_verified_at": { "type": ["string", "null"], "format": "date-time" },
+        "verified_by": { "type": ["string", "null"] },
+        "result": { "type": "string", "enum": ["pass", "fail", "unverified"] },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}
